@@ -1,0 +1,520 @@
+<!-- Grilling page template (skill: grilling-form, ADR 0009).
+     A fixed renderer: everything it shows comes from the artifact's db, so
+     it is published once per page and never republished during a grilling.
+     Put the page's name in the <title> tag below, then publish it with the
+     capabilities SKILL.md gives. The db layout is in SKILL.md too. -->
+<title>TITLE</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --ground: #f3f5f7; --surface: #ffffff; --ink: #1b2430; --muted: #5b6875;
+    --rule: #d6dbe1; --accent: #c8102e; --accent-ink: #ffffff; --band: #e9edf1; --focus: #c8102e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #12171d; --surface: #1a2129; --ink: #e6eaee; --muted: #98a4b0;
+      --rule: #2a343f; --accent: #ff4b5c; --accent-ink: #12171d; --band: #1f2830; --focus: #ff4b5c;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #12171d; --surface: #1a2129; --ink: #e6eaee; --muted: #98a4b0;
+    --rule: #2a343f; --accent: #ff4b5c; --accent-ink: #12171d; --band: #1f2830; --focus: #ff4b5c;
+  }
+  body { background: var(--ground); color: var(--ink); font: 16px/1.55 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 2.5rem 1rem 4rem; }
+  main { display: grid; gap: 2.25rem; justify-items: center; }
+  main > * { width: 100%; max-width: 72ch; box-sizing: border-box; }
+  h1 { font-size: 1.75rem; font-weight: 600; line-height: 1.2; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+  h2 { font-size: 1.3rem; font-weight: 600; margin: 0; text-wrap: balance; }
+  h3 { font-size: 1.05rem; font-weight: 600; margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  a { color: inherit; }
+  .eyebrow { font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  header { display: grid; gap: 0.5rem; }
+  header p { color: var(--muted); max-width: 62ch; }
+  .muted { color: var(--muted); }
+  code { font-family: "IBM Plex Mono", monospace; font-size: 0.9em; }
+
+  /* The status strip and the lists above the sections. */
+  .strip { display: grid; gap: 0.25rem; background: var(--band); border-radius: 6px; padding: 0.9rem 1.1rem; }
+  .strip a { display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 0.75rem; text-decoration: none; padding: 0.2rem 0; border-bottom: 1px solid var(--rule); }
+  .strip a:last-child { border-bottom: 0; }
+  .strip .who { font-family: "IBM Plex Mono", monospace; }
+  .chip { font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .chip.you { color: var(--accent); font-weight: 500; }
+  .waiting { display: grid; gap: 0.9rem; }
+  .waiting .item { display: grid; grid-template-columns: 1.25rem 1fr; gap: 0.7rem; padding: 0.8rem; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+  .waiting .item input { margin: 0.35rem 0 0; accent-color: var(--accent); }
+  .waiting .item > div { display: grid; gap: 0.4rem; }
+  .row { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+  details.done summary { cursor: pointer; }
+  details.done > div { display: grid; gap: 0.3rem; margin-top: 0.6rem; }
+
+  /* A section: one issue, or the one subject of a single grilling. */
+  section.issue { display: grid; gap: 1.1rem; padding-top: 1.25rem; border-top: 3px solid var(--rule); }
+  section.issue.you { border-top-color: var(--accent); }
+  .lead { display: grid; gap: 0.6rem; }
+  .lead .paragraph { max-width: 66ch; }
+  .settled { background: var(--band); border-radius: 6px; padding: 0.9rem 1.1rem; display: grid; gap: 0.35rem; font-size: 0.9375rem; }
+  .settled p { display: grid; grid-template-columns: 3.5rem 1fr; gap: 0.5rem; }
+  .settled b { font-family: "IBM Plex Mono", monospace; font-weight: 500; }
+  fieldset { border: 0; margin: 0; background: var(--surface); border-top: 2px solid var(--rule); padding: 1.1rem 1.1rem 1.3rem; display: grid; gap: 0.85rem; min-width: 0; }
+  legend { float: left; width: 100%; padding: 0; display: grid; gap: 0.3rem; }
+  .options { display: grid; gap: 0.5rem; margin-top: 0.25rem; }
+  label.opt { display: grid; grid-template-columns: 1.25rem 1fr; gap: 0.7rem; align-items: start; padding: 0.65rem 0.8rem; border: 1px solid var(--rule); border-radius: 6px; cursor: pointer; }
+  label.opt:has(input:checked) { border-color: var(--ink); }
+  label.opt input[type=radio] { margin: 0.3rem 0 0; accent-color: var(--accent); }
+  label.opt .key { font-family: "IBM Plex Mono", monospace; font-weight: 500; margin-right: 0.35rem; }
+  .rec { display: inline-block; margin-left: 0.5rem; padding: 0.05rem 0.45rem; border-radius: 3px; background: var(--accent); color: var(--accent-ink); font-family: "IBM Plex Mono", monospace; font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 0.1em; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; padding: 0.55rem 0.7rem; min-height: 2.6rem; resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+  textarea.paste { font-family: "IBM Plex Mono", monospace; font-size: 0.875rem; background: var(--surface); }
+  .why { color: var(--muted); font-size: 0.9375rem; }
+  .note-block { background: var(--band); border-top-color: var(--accent); }
+  .send { display: grid; gap: 0.6rem; border-top: 2px solid var(--accent); padding-top: 1rem; }
+  button { font: inherit; font-weight: 500; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; background: var(--ink); color: var(--ground); border: 1px solid var(--ink); }
+  button:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.quiet { background: transparent; color: var(--ink); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 0.4rem; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* Rich HTML from the db: question bodies, notes, the final check. Code and
+     wide tables scroll inside themselves; the page never scrolls sideways. */
+  .rich { display: grid; gap: 0.8rem; min-width: 0; }
+  .rich pre { margin: 0; padding: 0.75rem 0.9rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; overflow-x: auto; font-family: "IBM Plex Mono", monospace; font-size: 0.8125rem; line-height: 1.45; }
+  .rich table { border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+  .rich th, .rich td { text-align: left; padding: 0.35rem 1rem 0.35rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .rich th { font-weight: 600; color: var(--muted); font-size: 0.8125rem; letter-spacing: 0.04em; text-transform: uppercase; }
+  .rich .wide { overflow-x: auto; }
+  .rich ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
+  .rich figure { margin: 0.3rem 0 0; display: grid; gap: 0.5rem; }
+  .rich svg { max-width: 100%; height: auto; display: block; color: var(--ink); }
+  .rich figcaption { color: var(--muted); font-size: 0.9375rem; }
+  .rich .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+  .rich .band { background: var(--band); border-radius: 6px; padding: 0.9rem 1.1rem; display: grid; gap: 0.45rem; }
+  .rich .qs { font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; color: var(--muted); letter-spacing: 0.04em; }
+  .rich .before { color: var(--muted); }
+  .rich .after, .rich .accent { color: var(--accent); }
+  .final section { display: grid; gap: 0.8rem; padding-top: 1rem; border-top: 2px solid var(--rule); }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow" id="eyebrow">Grilling</span>
+    <h1 id="title"></h1>
+    <p id="intro"></p>
+  </header>
+  <p id="notice" class="muted">Loading the questions…</p>
+  <nav class="strip" id="strip" aria-label="Every issue and its state" hidden></nav>
+  <section class="waiting" id="waiting" aria-label="Waiting to be grilled" hidden></section>
+  <div id="sections" style="display:grid;gap:2.75rem"></div>
+  <details class="done" id="done" hidden><summary class="eyebrow">Recorded</summary><div></div></details>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  // The section states; SKILL.md's db table and check-section.js name the same set.
+  var STATE_LABEL = {
+    queued: 'waiting to start', working: 'agent working', you: 'waiting on you',
+    final: 'final check', confirmed: 'confirmed', recorded: 'recorded', parked: 'parked',
+  };
+  var ACTIVE = ['working', 'you', 'final', 'confirmed'];
+  var NO_DB = 'The page could not reach its database. Open it in claude.ai while signed in.';
+  var $ = function (id) { return document.getElementById(id); };
+  var el = function (tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var awaitsOperator = function (s) { return s.state === 'you' || s.state === 'final'; };
+  var showsFinal = function (s) { return !!s.final && (s.state === 'final' || s.state === 'working' || s.state === 'confirmed'); };
+  var issueLink = function (s) { return s.url ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.title) + '</a>' : esc(s.title); };
+  $('title').textContent = document.title;
+
+  var db = null, comments = null, canSend = 'unknown';
+  var meta = {}, sections = {}, threads = {}, drafts = {};
+  var rendered = {};      // section id -> JSON of what its element shows
+  var pending = {};       // section id -> true between a Send and the session's answer
+  var controls = [];      // every action control on screen; see actionControl
+
+  function grow(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+
+  // ---- Answers ------------------------------------------------------------
+  function readForm(sec) {
+    var fields = {};
+    sec.querySelectorAll('input[type=radio]:checked').forEach(function (r) { fields['r:' + r.dataset.q] = r.value; });
+    sec.querySelectorAll('textarea[data-q]').forEach(function (t) { fields['t:' + t.dataset.q] = t.value; });
+    return fields;
+  }
+  function writeForm(sec, fields) {
+    Object.keys(fields || {}).forEach(function (k) {
+      var kind = k.slice(0, 2), code = k.slice(2), e;
+      if (kind === 'r:') { e = sec.querySelector('input[type=radio][data-q="' + CSS.escape(code) + '"][value="' + CSS.escape(fields[k]) + '"]'); if (e) e.checked = true; }
+      if (kind === 't:') { e = sec.querySelector('textarea[data-q="' + CSS.escape(code) + '"]'); if (e) { e.value = fields[k]; grow(e); } }
+    });
+  }
+  // The lines the old paste carried: "Q3: B - note", "Q4: (no option) - note".
+  function answerText(s, fields) {
+    var lines = [];
+    (s.questions || []).forEach(function (q) {
+      if (q.kind === 'note') return;
+      var note = (fields['t:' + q.code] || '').trim();
+      if (q.kind === 'open') { if (note) lines.push(q.code + ': ' + note); return; }
+      var pick = fields['r:' + q.code];
+      if (pick) lines.push(q.code + ': ' + pick + (note ? ' - ' + note : ''));
+      else if (note) lines.push(q.code + ': (no option) - ' + note);
+    });
+    return lines.join('\n');
+  }
+
+  // Drafts: one write per pause, one write at a time per document.
+  var draftTimers = {}, draftBusy = {};
+  function saveDraft(id) {
+    clearTimeout(draftTimers[id]);
+    draftTimers[id] = setTimeout(function () {
+      if (!db) return;
+      if (draftBusy[id]) { saveDraft(id); return; }
+      var sec = $('s-' + id); if (!sec) return;
+      drafts[id] = { round: sections[id].round || 0, fields: readForm(sec) };
+      draftBusy[id] = true;
+      db.doc('drafts/' + id).set(drafts[id]).catch(function () {}).then(function () { draftBusy[id] = false; });
+    }, 800);
+  }
+
+  // ---- Send -----------------------------------------------------------------
+  // Every Send is its own document in `sends`, so two Sends before the
+  // session reads never overwrite each other. Save first, then ring: the
+  // comment only tells the session to look. One comment thread per section
+  // (or one for the board), kept in `threads`, so a long grilling stays one
+  // thread.
+  function send(id, payload, anchorEl, ctl) {
+    var label = id === '_board' ? 'board' : (sections[id] && sections[id].label) || id;
+    var doc = Object.assign({ section: id, at: Date.now() }, payload);
+    var line = 'grill: ' + label + ' ' + doc.kind + (doc.round ? ' (round ' + doc.round + ')' : '') + ' sent.';
+    var threadId = threads[id] && threads[id].threadId;
+    ctl.busy = true; ctl.refresh('Saving…');
+    var anchorP = comments.anchorFor(anchorEl).catch(function () { return null; });
+    Promise.all([db.doc('sends/' + id + '-' + doc.at).set(doc), anchorP]).then(function (r) {
+      var anchor = r[1];
+      var target = threadId ? { threadId: threadId, text: line } : { anchor: anchor, text: line };
+      return comments.sendToClaude(target).catch(function (e) {
+        if (threadId && e && e.code === 'not_found' && anchor) return comments.sendToClaude({ anchor: anchor, text: line });
+        throw e;
+      }).then(function (res) {
+        if (id !== '_board') pending[id] = true;
+        ctl.busy = false; ctl.sent = true; ctl.refresh('Sent. The session reads it from the page.');
+        if (res && res.threadId !== threadId) {
+          threads[id] = { threadId: res.threadId };
+          return db.doc('threads/' + id).set(threads[id]);
+        }
+      });
+    }).catch(function (e) {
+      ctl.busy = false;
+      ctl.refresh('Not sent (' + ((e && e.code) || 'error') + '). It is saved; paste the box below into the chat.', true);
+      refreshSendability();
+    });
+  }
+
+  // An action control: its buttons, a status line, and the paste box that
+  // stands in for Send when no session is listening. refresh() locks and
+  // unlocks it from the page's state.
+  function actionControl(container, opts) {
+    var ctl = { busy: false, sent: false };
+    var row = el('div', 'row');
+    var status = el('span', 'muted');
+    var paste = el('textarea', 'paste'); paste.readOnly = true; paste.hidden = true; paste.setAttribute('aria-label', 'Paste for the chat');
+    opts.buttons.forEach(function (b) { row.appendChild(b); });
+    row.appendChild(status);
+    container.appendChild(row); container.appendChild(paste);
+    ctl.refresh = function (msg, showPaste) {
+      var locked = ctl.busy || ctl.sent || (opts.locked && opts.locked());
+      var listening = canSend === 'available';
+      opts.buttons.forEach(function (b) { b.disabled = !!locked || !listening; });
+      paste.value = opts.paste();
+      paste.hidden = !(showPaste || (canSend !== 'unknown' && !listening && !locked));
+      if (!paste.hidden) grow(paste);
+      if (msg != null) status.textContent = msg;
+      else if (opts.locked && opts.locked()) status.textContent = opts.lockedText();
+      else if (canSend === 'unknown') status.textContent = '';
+      else if (!listening) status.textContent = canSend === 'no_session' ? 'No session is listening: paste the box below into the chat.' : 'Sending to Claude is not available here: paste the box below into the chat.';
+      else if (!ctl.sent) status.textContent = '';
+    };
+    ctl.el = container;
+    controls.push(ctl);
+    ctl.refresh();
+    return ctl;
+  }
+  function button(text, cls) { var b = el('button', cls); b.type = 'button'; b.textContent = text; return b; }
+  function refreshControls() {
+    controls = controls.filter(function (c) { return document.body.contains(c.el); });
+    controls.forEach(function (c) { c.refresh(); });
+  }
+
+  // ---- Rendering --------------------------------------------------------------
+  function questionHtml(id, q) {
+    var h = '<legend><span class="eyebrow">' + esc(q.code) + '</span><h3>' + q.title + '</h3></legend>';
+    if (q.body) h += '<div class="rich">' + q.body + '</div>';
+    if (q.kind === 'open') {
+      h += '<textarea data-q="' + esc(q.code) + '" rows="1" placeholder="Your answer" aria-label="' + esc(q.code) + '"></textarea>';
+    } else if (q.kind === 'choice') {
+      h += '<div class="options">';
+      (q.options || []).concat([['Other', 'Something else, said in the box below.']]).forEach(function (o) {
+        h += '<label class="opt"><input type="radio" name="' + esc(id + '|' + q.code) + '" data-q="' + esc(q.code) + '" value="' + esc(o[0]) + '"><span><span class="key">' + esc(o[0]) + '</span>' + o[1] + (o[2] ? '<span class="rec">Recommended</span>' : '') + '</span></label>';
+      });
+      h += '</div><textarea data-q="' + esc(q.code) + '" rows="1" placeholder="Anything to add to your answer" aria-label="' + esc(q.code) + ' note"></textarea>';
+    }
+    if (q.why) h += '<p class="why">' + q.why + '</p>';
+    return h;
+  }
+
+  function renderFinal(id, s, sec) {
+    sec.appendChild(el('div', 'final rich', s.final));
+    if (s.state === 'confirmed') { sec.appendChild(el('p', 'muted', 'Confirmed; the session is recording it.')); return; }
+    var box = el('div', 'send');
+    var corr = el('textarea'); corr.rows = 1; corr.placeholder = 'What a section gets wrong, and what it should say'; corr.setAttribute('aria-label', 'Correction');
+    corr.addEventListener('input', function () { grow(corr); ctl.refresh(); });
+    box.appendChild(corr);
+    var ok = button('Confirm'), fix = button('Send a correction', 'quiet');
+    var ctl = actionControl(box, {
+      buttons: [ok, fix],
+      locked: function () { return s.state === 'working'; },
+      lockedText: function () { return 'The session is working on the last Send.'; },
+      paste: function () { return (s.label || s.title) + ' final check: ' + (corr.value.trim() ? 'correction: ' + corr.value.trim() : 'confirm'); },
+    });
+    ok.addEventListener('click', function () { send(id, { kind: 'confirm', round: s.round || null }, sec, ctl); });
+    fix.addEventListener('click', function () {
+      if (!corr.value.trim()) { ctl.refresh('Write the correction first.'); return; }
+      send(id, { kind: 'correction', round: s.round || null, text: corr.value.trim() }, sec, ctl);
+    });
+    sec.appendChild(box);
+  }
+
+  function renderRound(id, s, sec, old) {
+    var form = el('form'); form.style.display = 'grid'; form.style.gap = '1.25rem';
+    form.addEventListener('submit', function (e) { e.preventDefault(); });
+    (s.questions || []).forEach(function (q) { form.appendChild(el('fieldset', q.kind === 'note' ? 'note-block' : null, questionHtml(id, q))); });
+    sec.appendChild(form);
+    // What the viewer typed this round survives a redraw: from the form on
+    // screen when there is one, else from the saved draft.
+    var d = drafts[id];
+    if (old && old._round === (s.round || 0)) writeForm(sec, readForm(old));
+    else if (d && d.round === (s.round || 0)) writeForm(sec, d.fields);
+    sec._round = s.round || 0;
+    var box = el('div', 'send');
+    var btn = button('Send to Claude');
+    var ctl = actionControl(box, {
+      buttons: [btn],
+      locked: function () { return s.state === 'working' || pending[id]; },
+      lockedText: function () { return s.state === 'working' ? 'The session is working on this one.' : 'Sent; waiting for the next round.'; },
+      paste: function () { return (s.label || s.title) + ' round ' + (s.round || 1) + '\n' + answerText(s, readForm(sec)); },
+    });
+    btn.addEventListener('click', function () {
+      var fields = readForm(sec);
+      send(id, { kind: 'answers', round: s.round || 1, text: answerText(s, fields), fields: fields }, sec, ctl);
+    });
+    form.addEventListener('input', function (e) { if (e.target.tagName === 'TEXTAREA') grow(e.target); saveDraft(id); ctl.refresh(); });
+    form.addEventListener('change', function (e) { if (e.target.type === 'radio') { saveDraft(id); ctl.refresh(); } });
+    sec.appendChild(box);
+  }
+
+  function renderSection(id) {
+    var s = sections[id];
+    var key = JSON.stringify(s);
+    var old = $('s-' + id);
+    if (old && rendered[id] === key) return old;
+    rendered[id] = key;
+    // A new version from the session ends the wait its Send started.
+    delete pending[id];
+    var sec = el('section', 'issue' + (awaitsOperator(s) ? ' you' : ''));
+    sec.id = 's-' + id;
+
+    var lead = el('div', 'lead');
+    var bits = [s.label, s.sort === 'simple' ? 'simple' : s.sort === 'full' ? 'full grilling' : '', s.round && !showsFinal(s) ? 'round ' + s.round : '', STATE_LABEL[s.state]].filter(Boolean);
+    lead.appendChild(el('span', 'eyebrow', esc(bits.join(' · '))));
+    lead.appendChild(el('h2', null, issueLink(s)));
+    lead.appendChild(el('div', 'paragraph rich', s.paragraph || ''));
+    sec.appendChild(lead);
+
+    // An issue that is being grilled can be parked from its own section:
+    // it goes to the back of the waiting list and its agent is left idle.
+    if (s.sort === 'full' && (s.state === 'you' || s.state === 'working')) {
+      var pBox = el('div');
+      var pBtn = button('Park this issue', 'quiet');
+      var pCtl = actionControl(pBox, {
+        buttons: [pBtn],
+        locked: function () { return false; },
+        lockedText: function () { return ''; },
+        paste: function () { return (s.label || s.title) + ': park this issue'; },
+      });
+      pBtn.addEventListener('click', function () { send(id, { kind: 'park' }, sec, pCtl); });
+      sec.appendChild(pBox);
+    }
+
+    if (s.sort === 'simple' && (s.state === 'you' || s.state === 'working')) {
+      var gBox = el('div');
+      var gBtn = button('Grill this fully', 'quiet');
+      var gCtl = actionControl(gBox, {
+        buttons: [gBtn],
+        locked: function () { return false; },
+        lockedText: function () { return ''; },
+        paste: function () { return (s.label || s.title) + ': grill this fully'; },
+      });
+      gBtn.addEventListener('click', function () { send(id, { kind: 'grill-fully' }, sec, gCtl); });
+      sec.appendChild(gBox);
+    }
+
+    if (s.settled && s.settled.length) {
+      var st = el('div', 'settled');
+      st.appendChild(el('span', 'eyebrow', 'Settled so far'));
+      s.settled.forEach(function (p) { st.appendChild(el('p', null, '<b>' + esc(p[0]) + '</b><span>' + esc(p[1]) + '</span>')); });
+      sec.appendChild(st);
+    }
+
+    if (showsFinal(s)) renderFinal(id, s, sec);
+    else if (s.state === 'you' || s.state === 'working') renderRound(id, s, sec, old);
+    if (old) old.replaceWith(sec);
+    return sec;
+  }
+
+  function order() {
+    return Object.keys(sections).sort(function (a, b) {
+      var x = sections[a].order, y = sections[b].order;
+      return (x == null ? 1e9 : x) - (y == null ? 1e9 : y) || (a < b ? -1 : 1);
+    });
+  }
+
+  function renderAll() {
+    if (meta.title) $('title').textContent = meta.title;
+    if (meta.eyebrow) $('eyebrow').textContent = meta.eyebrow;
+    $('intro').innerHTML = meta.intro || '';
+    var ids = order();
+    $('notice').hidden = ids.length > 0;
+    if (!ids.length) $('notice').textContent = 'No questions yet; they appear here as soon as the session writes them.';
+
+    var cap = meta.cap || 8;
+    var shown = ids.filter(function (id) { return ACTIVE.indexOf(sections[id].state) >= 0; });
+    var waiting = ids.filter(function (id) { return sections[id].state === 'queued' || sections[id].state === 'parked'; });
+    var done = ids.filter(function (id) { return sections[id].state === 'recorded'; });
+
+    // The strip is worth showing with more than one section.
+    var strip = $('strip');
+    strip.hidden = ids.length < 2;
+    strip.innerHTML = '';
+    ids.forEach(function (id) {
+      var s = sections[id];
+      var slot = meta.slots ? Object.keys(meta.slots).filter(function (k) { return meta.slots[k] != null && String(meta.slots[k]) === id; })[0] : null;
+      var a = el('a', null, '<span class="who">' + esc(s.label || id) + '</span><span>' + esc(s.title) + '</span><span class="chip' + (awaitsOperator(s) ? ' you' : '') + '">' + esc(STATE_LABEL[s.state] || s.state) + (slot ? ' · slot ' + esc(slot) : '') + '</span>');
+      a.href = ACTIVE.indexOf(s.state) >= 0 ? '#s-' + id : (s.state === 'recorded' ? '#done' : '#waiting');
+      strip.appendChild(a);
+    });
+
+    // Sections in order; an element already on screen is kept unless its data changed.
+    var box = $('sections');
+    var want = shown.map(renderSection);
+    Array.prototype.slice.call(box.children).forEach(function (c) { if (want.indexOf(c) < 0) { box.removeChild(c); delete rendered[c.id.slice(2)]; } });
+    want.forEach(function (sec, i) { if (box.children[i] !== sec) box.insertBefore(sec, box.children[i] || null); });
+
+    // An agent can be parked while its issue is still being grilled, not
+    // once its final check is up.
+    var parkable = shown.filter(function (id) { return sections[id].sort === 'full' && (sections[id].state === 'working' || sections[id].state === 'you'); });
+    var activeFull = shown.filter(function (id) { return sections[id].sort === 'full'; });
+    renderWaiting(waiting, activeFull.length, parkable, cap);
+
+    var dn = $('done');
+    dn.hidden = !done.length;
+    var list = dn.querySelector('div'); list.innerHTML = '';
+    done.forEach(function (id) { list.appendChild(el('p', null, '<b>' + esc(sections[id].label || id) + '</b> ' + issueLink(sections[id]))); });
+    refreshControls();
+  }
+
+  // Issues waiting for an agent. One is ticked and started with "Grill
+  // these" when there is room, or takes another's place through "Switch in";
+  // either way a parked one's agent is continued.
+  var waitingKey = '';
+  function renderWaiting(waiting, activeCount, parkable, cap) {
+    var w = $('waiting');
+    var key = JSON.stringify([waiting.map(function (id) { return [id, sections[id].state, sections[id].paragraph]; }), activeCount, parkable, cap]);
+    if (key === waitingKey) return;
+    waitingKey = key;
+    w.hidden = !waiting.length;
+    w.innerHTML = '';
+    if (!waiting.length) return;
+    var room = Math.max(0, cap - activeCount);
+    w.appendChild(el('span', 'eyebrow', 'Waiting for an agent · ' + room + ' of ' + cap + ' free'));
+    var checks = [];
+    waiting.forEach(function (id) {
+      var s = sections[id];
+      var item = el('div', 'item');
+      var mark = el('span');
+      if (s.state === 'queued' || s.state === 'parked') {
+        mark = el('input'); mark.type = 'checkbox'; mark.value = id; mark.setAttribute('aria-label', 'Grill ' + (s.label || id));
+        checks.push(mark);
+      }
+      var body = el('div');
+      body.appendChild(el('h3', null, esc(s.label || id) + ' · ' + esc(s.title) + (s.state === 'parked' ? ' <span class="chip">parked</span>' : '')));
+      body.appendChild(el('div', 'rich', s.paragraph || ''));
+      if (parkable.length) {
+        var swBox = el('div');
+        var sel = el('select'); sel.setAttribute('aria-label', 'Issue to park');
+        parkable.forEach(function (a) { var o = el('option'); o.value = a; o.textContent = 'park ' + (sections[a].label || a); sel.appendChild(o); });
+        var sw = button('Switch in', 'quiet');
+        var swCtl = actionControl(swBox, {
+          buttons: [sw, sel],
+          locked: function () { return false; },
+          lockedText: function () { return ''; },
+          paste: function () { return 'board: switch in ' + (s.label || id) + ', park ' + (sections[sel.value] ? sections[sel.value].label || sel.value : sel.value); },
+        });
+        sel.addEventListener('change', function () { swCtl.refresh(); });
+        sw.addEventListener('click', function () { send('_board', { kind: 'switch-in', id: id, park: sel.value }, item, swCtl); });
+        body.appendChild(swBox);
+      }
+      item.appendChild(mark); item.appendChild(body);
+      w.appendChild(item);
+    });
+    if (!checks.length) return;
+    var goBox = el('div');
+    var go = button('Grill these');
+    var picked = function () { return checks.filter(function (c) { return c.checked; }).map(function (c) { return c.value; }); };
+    var goCtl = actionControl(goBox, {
+      buttons: [go],
+      locked: function () { return !room; },
+      lockedText: function () { return 'No room: switch one in instead.'; },
+      paste: function () { return 'board: grill ' + picked().map(function (i) { return sections[i].label || i; }).join(' '); },
+    });
+    checks.forEach(function (c) { c.addEventListener('change', function () { goCtl.refresh(); }); });
+    go.addEventListener('click', function () {
+      var ids = picked();
+      if (!ids.length) { goCtl.refresh('Tick at least one.'); return; }
+      if (ids.length > room) { goCtl.refresh('Only ' + room + ' fit; untick ' + (ids.length - room) + '.'); return; }
+      send('_board', { kind: 'select', ids: ids }, w, goCtl);
+    });
+    w.appendChild(goBox);
+  }
+
+  function refreshSendability() {
+    var p = comments ? comments.canSendToClaude().then(function (v) { canSend = v; }, function () { canSend = 'off'; }) : Promise.resolve(canSend = 'off');
+    return p.then(refreshControls);
+  }
+
+  // ---- Wiring ---------------------------------------------------------------------
+  function fail(msg) { clearTimeout(loadTimer); $('notice').hidden = false; $('notice').textContent = msg; }
+  var loadTimer = setTimeout(function () { fail(NO_DB); }, 10000);
+  function docs(snap) { var out = {}; snap.docs.forEach(function (d) { out[d.id] = d.data(); }); return out; }
+  var claudeApi = window.claude;
+  if (!claudeApi || !claudeApi.use) { fail('This page reads its questions from its database: open it in claude.ai.'); return; }
+  claudeApi.use('comments').then(function (c) { comments = c; return refreshSendability(); });
+  setInterval(refreshSendability, 30000);
+  window.addEventListener('focus', refreshSendability);
+  claudeApi.use('db').then(function (d) {
+    if (!d) { fail(NO_DB); return; }
+    db = d;
+    // Drafts and threads load once: they are this page's own writes, and a
+    // draft arriving after a render would overwrite what the viewer types.
+    Promise.all([
+      db.collection('drafts').get().then(function (snap) { drafts = docs(snap); }, function () {}),
+      db.collection('threads').get().then(function (snap) { threads = docs(snap); }, function () {}),
+    ]).then(function () {
+      db.doc('board/meta').onSnapshot(function (m) { meta = m.exists ? m.data() : {}; renderAll(); }, function () {});
+      db.collection('sections').onSnapshot(function (snap) { clearTimeout(loadTimer); sections = docs(snap); renderAll(); },
+        function (e) { fail('The database refused the read (' + ((e && e.code) || 'error') + ').'); });
+    });
+  });
+})();
+</script>

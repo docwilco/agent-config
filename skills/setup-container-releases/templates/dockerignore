@@ -1,0 +1,9 @@
+# The build context is what the runner built and the activate script,
+# nothing else: the image is runtime-only, the build happens on the
+# runner. COPY is the same path the Dockerfile copies; COPY_EXCLUDE keeps
+# out what sits beside the binaries and is not one (Rust: cargo's
+# dep-info files), so the wildcard takes binaries alone.
+*
+!__COPY__
+__COPY_EXCLUDE__
+!scripts/activate.sh

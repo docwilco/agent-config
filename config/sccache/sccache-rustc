@@ -1,0 +1,30 @@
+#!/bin/sh
+# The rustc wrapper ~/.cargo/config.toml names; installed as
+# /usr/local/bin/sccache-rustc (config/sccache.md has the steps). sccache
+# shares a compile between checkouts, worktrees and pre-commit snapshots
+# only when the paths in it are stripped to the same ones;
+# SCCACHE_BASEDIRS names the prefix to strip. This sets it per build to the
+# part of rustc's --out-dir before /target/, then hands the whole command
+# line to sccache. A call without an --out-dir (rustc -vV) or with one
+# outside a target directory goes through as it is. A SCCACHE_BASEDIRS
+# already in the environment (the pre-commit hook's own server) is left
+# alone.
+if [ -z "${SCCACHE_BASEDIRS:-}" ]; then
+  prev=
+  for arg in "$@"; do
+    if [ "$prev" = "--out-dir" ]; then
+      case "$arg" in
+        */target/*) SCCACHE_BASEDIRS="${arg%%/target/*}"; export SCCACHE_BASEDIRS ;;
+      esac
+      break
+    fi
+    case "$arg" in
+      --out-dir=*/target/*)
+        arg="${arg#--out-dir=}"
+        SCCACHE_BASEDIRS="${arg%%/target/*}"; export SCCACHE_BASEDIRS
+        break ;;
+    esac
+    prev="$arg"
+  done
+fi
+exec /usr/local/bin/sccache "$@"

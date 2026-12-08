@@ -1,0 +1,125 @@
+<title>The Order Export Design</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --ground: #f3f5f7; --surface: #ffffff; --ink: #1b2430; --muted: #5b6875;
+    --rule: #d6dbe1; --accent: #c8102e; --accent-ink: #ffffff; --band: #e9edf1; --focus: #c8102e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #12171d; --surface: #1a2129; --ink: #e6eaee; --muted: #98a4b0;
+      --rule: #2a343f; --accent: #ff4b5c; --accent-ink: #12171d; --band: #1f2830; --focus: #ff4b5c;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ground: #12171d; --surface: #1a2129; --ink: #e6eaee; --muted: #98a4b0;
+    --rule: #2a343f; --accent: #ff4b5c; --accent-ink: #12171d; --band: #1f2830; --focus: #ff4b5c;
+  }
+  body { background: var(--ground); color: var(--ink); font: 16px/1.55 "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif; margin: 0; padding: 2.5rem 1.25rem 4rem; }
+  main { max-width: 72ch; margin: 0 auto; display: grid; gap: 2.5rem; }
+  h1 { font-size: 1.85rem; font-weight: 600; line-height: 1.2; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+  h2 { font-size: 1.2rem; font-weight: 600; margin: 0; text-wrap: balance; }
+  h3 { font-size: 1rem; font-weight: 600; margin: 0; }
+  p { margin: 0; }
+  .eyebrow { font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  header { display: grid; gap: 0.6rem; }
+  header p { color: var(--muted); max-width: 62ch; }
+  section { display: grid; gap: 1rem; padding-top: 1.25rem; border-top: 2px solid var(--rule); }
+  section.lead { border-top-color: var(--accent); }
+  .qs { font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; color: var(--muted); letter-spacing: 0.04em; }
+  ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.45rem; }
+  li { padding-left: 0.2rem; }
+  li::marker { color: var(--muted); }
+  code { font-family: "IBM Plex Mono", monospace; font-size: 0.9em; }
+  figure { margin: 0.5rem 0 0; display: grid; gap: 0.6rem; }
+  figure svg { max-width: 100%; height: auto; display: block; color: var(--ink); }
+  figcaption { color: var(--muted); font-size: 0.9375rem; max-width: 62ch; }
+  .wide { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 0.4rem 1.1rem 0.4rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 0.8125rem; letter-spacing: 0.04em; text-transform: uppercase; }
+  .before { color: var(--muted); }
+  .after { color: var(--accent); font-weight: 500; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.25rem; }
+  .band { background: var(--band); border-radius: 6px; padding: 1rem 1.25rem; display: grid; gap: 0.5rem; }
+  .confirm { border-top: 2px solid var(--accent); padding-top: 1.25rem; display: grid; gap: 0.6rem; }
+  .confirm p { max-width: 62ch; }
+  .accent { color: var(--accent); }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">Ticket 12 · order export moves to a background job · the settled design</span>
+    <h1>The Order Export Design</h1>
+    <p>Six decisions from two rounds, drawn as the system they make. Read it through; if it is what you meant, say <span class="accent">confirm</span> in the chat and it goes into the ticket and one ADR. If anything is off, name the section.</p>
+  </header>
+
+  <section class="lead">
+    <span class="qs">Q1 · Q2</span>
+    <h2>The request queues, a worker builds</h2>
+    <p>The export request stores a job and answers at once. One worker takes jobs in order, writes the CSV and marks the job done. The shop's pages poll the job until the download link appears.</p>
+    <figure>
+      <svg viewBox="0 0 740 140" role="img" aria-label="A request stores a job, a worker takes it and writes the export file.">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+          </marker>
+        </defs>
+        <g font-family="IBM Plex Sans, Helvetica Neue, Arial, sans-serif" font-size="12" fill="currentColor">
+          <rect x="20" y="40" width="200" height="60" rx="4" fill="none" stroke="currentColor" stroke-width="1.2"/>
+          <text x="120" y="66" text-anchor="middle" font-weight="600">request</text>
+          <text x="120" y="86" text-anchor="middle" font-size="11">stores a job, answers</text>
+          <rect x="270" y="40" width="200" height="60" rx="4" fill="none" stroke="currentColor" stroke-width="1.2"/>
+          <text x="370" y="66" text-anchor="middle" font-weight="600">worker</text>
+          <text x="370" y="86" text-anchor="middle" font-size="11">one job at a time</text>
+          <line x1="220" y1="70" x2="270" y2="70" stroke="currentColor" marker-end="url(#arr)"/>
+          <rect x="520" y="40" width="200" height="60" rx="4" fill="none" stroke="currentColor" stroke-width="1.2"/>
+          <text x="620" y="66" text-anchor="middle" font-weight="600">export file</text>
+          <text x="620" y="86" text-anchor="middle" font-size="11">CSV, kept 7 days</text>
+          <line x1="470" y1="70" x2="520" y2="70" stroke="currentColor" marker-end="url(#arr)"/>
+        </g>
+      </svg>
+      <figcaption>Only the worker builds exports, so a large one never holds a request open.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <span class="qs">Q3 · Q4</span>
+    <h2>A failed job is visible and can be retried</h2>
+    <div class="wide"><table>
+      <tr><th></th><th>Today</th><th>After</th></tr>
+      <tr><td>A large export</td><td class="before">the request times out</td><td class="after">finishes in the background</td></tr>
+      <tr><td>A failure</td><td class="before">an error page</td><td class="after">a failed job with its reason and a retry button</td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <span class="qs">Q5 · Q6</span>
+    <h2>Tests and proof</h2>
+    <div class="grid2">
+      <div class="band">
+        <h3>Tests</h3>
+        <p>The worker runs one job against a temporary database, and the file is compared row by row.</p>
+      </div>
+      <div class="band">
+        <h3>The proof</h3>
+        <p>An export of a full year of sample orders on the running app.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <span class="qs">Delivery</span>
+    <h2>How it lands</h2>
+    <ul>
+      <li>One branch, rebased onto main when the export works end to end.</li>
+      <li>The ticket is rewritten around these decisions with its checkboxes finalised.</li>
+      <li>One ADR for the job table. No new glossary term.</li>
+    </ul>
+  </section>
+
+  <div class="confirm">
+    <span class="eyebrow">Final check</span>
+    <p>If this is the design you meant, say <span class="accent">confirm</span> in the chat. If a section is wrong, name it and what it should say.</p>
+  </div>
+</main>

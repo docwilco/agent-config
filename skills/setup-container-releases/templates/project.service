@@ -1,0 +1,53 @@
+# The unit that runs the pulled image at boot. Install at
+# /etc/systemd/system/__PROJECT__.service. Under it a deploy is a recreate:
+# scripts/deploy-__PROJECT__.sh pulls the image and restarts the unit;
+# docker stops the old container with SIGTERM, the program drains and
+# exits inside the stop timeout below, the new image starts.
+#
+# The image is the tag as last pulled: no pull here, so a reboot runs
+# what ran before and never a surprise upgrade. The variables are what a
+# second container beside this one would change (a copy of the unit with
+# another name, data directory and ports); the run line stays.
+[Unit]
+Description=__PROJECT__
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+# Secrets live here, mode 0600 root; never in the image. Each one the
+# program reads is passed into the container by a -e flag in the run line.
+EnvironmentFile=/etc/__PROJECT__/__PROJECT__.env
+# The image as last pulled.
+Environment=__PROJECT_UPPER___IMAGE=__REGISTRY__:latest
+# The data directory: the program's own state, nothing of the operator's.
+Environment=__PROJECT_UPPER___DATA=/var/lib/__PROJECT__
+# The operator's inputs, mounted read-only as one directory (a single-file
+# mount would pin a file's inode, and an edit that replaces the file
+# would not land).
+Environment=__PROJECT_UPPER___ETC=/etc/__PROJECT__
+# The run line's --rm has the docker daemon delete the container when it
+# exits, so a restart after an exit does not trip over the old name; the
+# output is in this unit's journal either way (journalctl -u __PROJECT__).
+# The pre-step removes a leftover a run without --rm left; the `-`
+# tolerates a restart landing while the daemon is still removing it.
+ExecStartPre=-/bin/sh -c '/usr/bin/docker container inspect __PROJECT__ >/dev/null 2>&1 && exec /usr/bin/docker rm -f __PROJECT__; true'
+# RUN_FLAGS is the same in deploy-__PROJECT__.sh: the -e flags that pass
+# each secret through, capabilities, ports, extra mounts.
+ExecStart=/usr/bin/docker run --name __PROJECT__ --rm \
+    --stop-timeout 35 \
+    __RUN_FLAGS__ \
+    -v ${__PROJECT_UPPER___DATA}:/data \
+    -v ${__PROJECT_UPPER___ETC}:/etc/__PROJECT__:ro \
+    ${__PROJECT_UPPER___IMAGE}
+# A container that already exited on its own is gone (--rm), and stopping
+# what is gone is not a failure of the stop; the `-` keeps it out of the result.
+ExecStop=-/usr/bin/docker stop __PROJECT__
+Restart=on-failure
+RestartSec=5
+# Give docker stop room for the program's own drain before systemd loses
+# patience.
+TimeoutStopSec=45
+
+[Install]
+WantedBy=multi-user.target

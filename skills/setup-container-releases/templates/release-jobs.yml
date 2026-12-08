@@ -1,0 +1,209 @@
+# The three shipping jobs. /setup-container-releases appends everything
+# from the first job comment down (the release-build job's) to the
+# target's .github/workflows/ci.yml; this header is instructions and is
+# not copied. The workflow runs on a push to main and on a pull request:
+#
+#   on:
+#     push:
+#       branches: [main]
+#     pull_request:
+#
+# A push to main and a pull request run the checks, build the release
+# binaries on the runner, build the runtime-only image around them and,
+# on a push to main only, push it to the registry as :<short hash>. The
+# release job then reads the Version from the manifest: when no
+# v<Version> tag exists it makes the tag, names the image :<Version>
+# (and :latest unless a Release candidate, v0.4.2-rc.1) and prunes the
+# registry; when the tag exists it ends there. No workflow runs on a tag:
+# the tag is the record of a Release that happened (ADR 0007), and
+# scripts/prune-images.sh reads the Release list from git's tags.
+#
+# Slots in the body, double-underscored: BUILD_STEPS (the language's
+# toolchain and cache steps for the release-build job, an indented list
+# replacing the marker line; the build itself is scripts/release-build.sh),
+# COPY (the binaries' path with its wildcard), ARTIFACT_PATH (what the
+# release-build job uploads, as upload-artifact's `path` takes it,
+# indented under it), VERSION_READ (a command printing the Version),
+# PROJECT (the tag message's name), CHECK_JOBS (the workflow's check jobs,
+# comma-separated, which the release job needs). SKILL.md's table names them;
+# rust-fills.md has the fills.
+
+  # The release binaries on every push and pull request, handed to the
+  # image job as a workflow artifact with three days of retention, since
+  # the image job reads it within the run; a job of its own so it runs
+  # beside the other jobs. scripts/release-build.sh is the one spelling
+  # of the build, with the build stamp defaulting to the short hash of
+  # HEAD. The cargo cache keeps the dependencies warm: GitHub lets a run
+  # restore caches saved on its own ref and on the default branch, so a
+  # push to main saves and a pull request's run reads main's and saves
+  # nothing (a cache on a pull request's ref is read by that pull
+  # request's later runs alone). The sha256 lines (the binaries, not
+  # cargo's dep-info beside them) are their identity across the
+  # hand-over; the image job prints the same lines.
+  release-build:
+    name: Release build
+    # Pinned, not ubuntu-latest: the binaries link this runner's glibc
+    # and must start on the Dockerfile's base, whose comment has the rule.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+__BUILD_STEPS__
+      - run: sha256sum $(ls -d __COPY__ | grep -v '\.d$')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binaries
+          path: |
+__ARTIFACT_PATH__
+          if-no-files-found: error
+          retention-days: 3
+
+  # The image on every push and pull request: the binaries come down, the
+  # Dockerfile copies them in (no toolchain here; a plain docker build,
+  # since a copy-only image has nothing worth a layer cache). On a push to
+  # main the image is pushed to the registry as :<short hash> and the
+  # digest printed. A pull request's run stops before the push (the last
+  # steps are for a push; a fork's token could not push anyway), so the
+  # registry holds only what main pushed.
+  image:
+    name: Image
+    needs: [release-build]
+    # Pinned like release-build, one runner image for the three shipping
+    # jobs; nothing links here.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: binaries
+          path: target/release
+      - run: sha256sum $(ls -d __COPY__ | grep -v '\.d$')
+      - id: short
+        # A fixed length: --short alone grows with the object count, which
+        # differs between this shallow checkout and the release job's full one.
+        run: echo "hash=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+      # --provenance=false: one manifest and no attestation, so the registry
+      # lists one image per push, as scripts/prune-images.jq expects.
+      - run: docker build --provenance=false --build-arg "BUILD_VERSION=${{ steps.short.outputs.hash }}" -t "$IMAGE:ci" .
+      # A project's smoke test goes here, between the build and the push:
+      # a run of the image against what it needs, so what is pushed is
+      # what ran. Without one, the push follows the build.
+      - if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push the image as its short hash
+        if: github.event_name == 'push'
+        # The digest line is what the release job will name; its own
+        # line names the same digest.
+        shell: bash
+        run: |
+          short="${{ steps.short.outputs.hash }}"
+          docker tag "$IMAGE:ci" "$IMAGE:$short"
+          docker push "$IMAGE:$short"
+          echo "pushed $(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$short")"
+
+  # The cut, on a push to main only and behind a green image job and the
+  # green checks (CHECK_JOBS: the image job's chain reaches release-build
+  # alone, so the checks are named here): read the Version from the
+  # manifest; a tag v<Version> already in git means a plain push, and no
+  # tag is made. Otherwise the commit is the Release: the annotated tag is
+  # made and pushed (the job's token pushes a tag without starting another
+  # run). Then, on every run, the tagged commit's :<short hash> image gets
+  # the :<Version> tag, and :latest unless it is a Release candidate, when
+  # the registry has no :<Version> yet, and the registry is pruned.
+  # Idempotent: a rerun after a failed step finds the tag and names the
+  # image the failed run did not, or finds both and changes nothing; a
+  # later push repairs it the same way. One cut at a time (the concurrency
+  # group), so two green runs close together never both see the Version
+  # untagged. A red run on a Bump makes
+  # no tag; the fix pushed above it leaves the Version untagged, so the
+  # fix's green run cuts the Release. imagetools create adds a tag to the
+  # manifest in the registry without a pull; --prefer-index=false keeps
+  # it the same manifest and digest (the default wraps a single source
+  # in a new index, a new digest). GHCR is unproven here (ADR 0006): the
+  # first Release on it reads the two digest lines.
+  release:
+    name: Release
+    if: github.event_name == 'push'
+    needs: [image, __CHECK_JOBS__]
+    # Pinned like release-build, one runner image for the three shipping
+    # jobs; nothing links here.
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The tag list and the prune's Release list need every tag.
+          fetch-depth: 0
+      - name: The Version, and whether it is tagged
+        id: version
+        # bash by name is bash with pipefail, so a read that fails is not
+        # taken as an empty Version.
+        shell: bash
+        run: |
+          version="$(__VERSION_READ__)"
+          [ -n "$version" ] || { echo "::error::no Version could be read from the manifest"; exit 1; }
+          case "$version" in
+            [0-9]*.[0-9]*.[0-9]*-rc.[0-9]*) kind=candidate ;;
+            [0-9]*.[0-9]*.[0-9]*) kind=release ;;
+            *) echo "::error::the Version $version is neither X.Y.Z nor X.Y.Z-rc.N"; exit 1 ;;
+          esac
+          git fetch --quiet --tags origin
+          if git rev-parse --quiet --verify "refs/tags/v$version" >/dev/null; then
+            echo "already tagged: v$version is $(git rev-parse --short "v$version^{commit}"); a plain push"
+            echo "cut=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "cut=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+      - name: Make the Release tag
+        if: steps.version.outputs.cut == 'true'
+        shell: bash
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag --annotate "v$version" --message "__PROJECT__ $version"
+          git push origin "refs/tags/v$version"
+          echo "tagged $(git rev-parse --short=12 HEAD) as v$version"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Name the tagged commit's image by Version
+        shell: bash
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          if docker buildx imagetools inspect "$IMAGE:$version" >/dev/null 2>&1; then
+            echo "already named: $IMAGE:$version"
+            exit 0
+          fi
+          short="$(git rev-parse --short=12 "v$version^{commit}")"
+          if ! digest="$(docker buildx imagetools inspect "$IMAGE:$short" --format '{{.Manifest.Digest}}' 2>/dev/null)" || [ -z "$digest" ]; then
+            echo "::error::the registry has no $IMAGE:$short, the image of v$version's commit; rerun that commit's run"
+            exit 1
+          fi
+          tags=(--tag "$IMAGE:$version")
+          [ "${{ steps.version.outputs.kind }}" = candidate ] || tags+=(--tag "$IMAGE:latest")
+          docker buildx imagetools create --prefer-index=false "${tags[@]}" "$IMAGE:$short"
+          echo "named $IMAGE@$digest as $version"
+      - name: Prune the registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/prune-images.sh "$GITHUB_REPOSITORY"

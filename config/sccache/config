@@ -1,0 +1,5 @@
+# Installed as ~/.config/sccache/config (config/sccache.md has the steps):
+# one disk cache for every checkout, worktree and snapshot, 60 GiB.
+[cache.disk]
+dir = "/root/.cache/sccache"
+size = 64424509440
